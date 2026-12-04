@@ -108,7 +108,10 @@ class PgClient:
         layer_results = []
         feature_results = []
         with self.db_engine.db_engine(self.db_url).connect() as conn:
-            conn.execute(sql_text("SET pg_trgm.similarity_threshold = :value"), {"value": self.similarity_threshold})
+            conn.execute(
+                sql_text("SELECT set_config('pg_trgm.similarity_threshold', :value, false)"),
+                {"value": str(self.similarity_threshold)}
+            )
 
             # Search for layers
             if search_dp and layer_query:
