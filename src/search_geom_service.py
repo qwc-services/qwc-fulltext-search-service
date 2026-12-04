@@ -27,7 +27,7 @@ class SearchGeomService:
         """
         self.logger = logger
 
-        config_handler = RuntimeConfig("search", logger)
+        config_handler = RuntimeConfig("search", logger, 'qwc-search-service.json')
         config = config_handler.tenant_config(tenant)
         permissions = PermissionsReader(tenant, logger)
         self.resources = SearchResources(config, permissions)

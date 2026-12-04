@@ -6,7 +6,6 @@ import time
 from jinja2 import Template
 from qwc_services_core.database import DatabaseEngine
 from qwc_services_core.permissions_reader import PermissionsReader
-from qwc_services_core.runtime_config import RuntimeConfig
 from sqlalchemy.sql import literal
 from sqlalchemy.sql import text as sql_text
 
@@ -19,7 +18,7 @@ FILTERWORD_RE = re.compile(f"^([{FILTERWORD_CHARS}]+):\b*")
 class PgClient:
     """SolrClient class"""
 
-    def __init__(self, tenant, logger):
+    def __init__(self, config, tenant, logger):
         """Constructor
 
         :param Logger logger: Application logger
@@ -27,13 +26,10 @@ class PgClient:
         self.logger = logger
         self.tenant = tenant
 
-        config_handler = RuntimeConfig("search", logger)
-        config = config_handler.tenant_config(tenant)
-
-        self.word_split_re = re.compile(config.get("word_split_re", r'[\s,.:;"]+'))
-        self.default_search_limit = config.get("search_result_limit", 50)
-        self.facet_search_limit = config.get("facet_search_limit", 50)
-        self.set_search_result_limit_per_facet = config.get("set_search_result_limit_per_facet", False)
+        self.word_split_re = re.compile(config.get("word_split_re"))
+        self.default_search_limit = config.get("search_result_limit")
+        self.facet_search_limit = config.get("facet_search_limit")
+        self.set_search_result_limit_per_facet = config.get("set_search_result_limit_per_facet")
 
         self.filterwords = {facet["filter_word"]: facet["name"] for facet in config.resources().get("facets", [])}
 
@@ -42,12 +38,12 @@ class PgClient:
 
         self.db_engine = DatabaseEngine()
         self.db_url = config.get("db_url")
-        self.filter_word_query = config.get("pg_filter_word_query", config.get("trgm_filter_word_query"))
+        self.filter_word_query = config.get("pg_filter_word_query")
         self.feature_query = config.get("pg_feature_query")
         self.feature_query_template = config.get("pg_feature_query_template")
         self.layer_query = config.get("pg_layer_query")
         self.layer_query_template = config.get("pg_layer_query_template")
-        self.similarity_threshold = config.get("trgm_similarity_threshold", 0.3)
+        self.similarity_threshold = config.get("trgm_similarity_threshold")
 
     def sql_escape(self, string):
         return str(

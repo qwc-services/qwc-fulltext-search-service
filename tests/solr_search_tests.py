@@ -1,5 +1,7 @@
 import unittest
 
+from qwc_services_core.runtime_config import RuntimeConfig
+
 import server
 from solr_search_service import SolrClient
 
@@ -8,7 +10,10 @@ class SolrSearchTestCase(unittest.TestCase):
     """Test case for search function"""
 
     def setUp(self):
-        self.search = SolrClient("default", server.app.logger)
+        with server.app.app_context():
+            config_handler = RuntimeConfig("search", server.app.logger, 'qwc-search-service.json')
+            config = config_handler.tenant_config("default")
+            self.search = SolrClient(config, "default", server.app.logger)
 
     def tearDown(self):
         pass

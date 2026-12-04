@@ -1,8 +1,9 @@
+import json
 import logging
 import os
 
 from flask import Flask, jsonify, request
-from flask_restx import Resource
+from flask_restx import Resource, fields
 from qwc_services_core.api import Api
 from qwc_services_core.app import app_nocache
 from qwc_services_core.auth import auth_manager, get_identity, optional_auth
@@ -95,17 +96,17 @@ def search_handler():
     tenant = tenant_handler.tenant()
     handler = tenant_handler.handler("search", "fts", tenant)
     if handler is None:
-        config_handler = RuntimeConfig("search", app.logger)
+        config_handler = RuntimeConfig("search", app.logger, 'qwc-search-service.json')
         config = config_handler.tenant_config(tenant)
         search_backend = config.get("search_backend")
         if search_backend == "pg" or search_backend == "trgm":
             app.logger.debug("Using PG search backend")
-            handler = tenant_handler.register_handler("fts", tenant, PgClient(tenant, app.logger))
-        else:
-            if search_backend and search_backend != "solr":
-                app.logger.warn(f"Unknown search backend specified: {config.get('search_backend')}")
+            handler = tenant_handler.register_handler("fts", tenant, PgClient(config, tenant, app.logger))
+        elif search_backend == "solr":
             app.logger.debug("Using solr search backend")
-            handler = tenant_handler.register_handler("fts", tenant, SolrClient(tenant, app.logger))
+            handler = tenant_handler.register_handler("fts", tenant, SolrClient(config, tenant, app.logger))
+        else:
+            app.logger.warn(f"Unknown search backend specified: {config.get('search_backend')}")
     return handler
 
 
@@ -178,6 +179,33 @@ class GeomResult(Resource):
             error_code = result.get("error_code") or 404
             api.abort(error_code, result["error"])
 
+
+""" service info endpoint """
+@api.route("/service_info")
+class ServiceInfo(Resource):
+    def get(self):
+        return jsonify({
+            "name": "search"
+        })
+
+""" schema endpoint """
+@api.route("/schema.json")
+class ConfigSchema(Resource):
+    def get(self):
+        with open(RuntimeConfig.schema_path('qwc-search-service.json')) as fh:
+            return jsonify(json.load(fh))
+
+""" config validation endpoint """
+@api.route("/validate_config")
+class ValidateConfig(Resource):
+    @api.expect((fields.Raw(), "JSON service config"))
+    def post(self):
+        handler = RuntimeConfig("search", app.logger, 'qwc-search-service.json')
+        config = request.get_json()
+        if config is None:
+            return jsonify({"errors": "Invalid or missing JSON payload"}), 400
+
+        return jsonify(handler.validate(config))
 
 @app.route("/ready", methods=["GET"])
 def ready():

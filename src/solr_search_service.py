@@ -4,7 +4,6 @@ import re
 import requests
 from flask import json
 from qwc_services_core.permissions_reader import PermissionsReader
-from qwc_services_core.runtime_config import RuntimeConfig
 
 from search_resources import SearchResources
 
@@ -21,7 +20,7 @@ QUERY_PARTS = [
 class SolrClient:
     """SolrClient class"""
 
-    def __init__(self, tenant, logger):
+    def __init__(self, config, tenant, logger):
         """Constructor
 
         :param Logger logger: Application logger
@@ -29,21 +28,18 @@ class SolrClient:
         self.logger = logger
         self.tenant = tenant
 
-        config_handler = RuntimeConfig("search", logger)
-        config = config_handler.tenant_config(tenant)
+        self.solr_service_url = config.get("solr_service_url")
 
-        self.solr_service_url = config.get("solr_service_url", "http://localhost:8983/solr/gdi/select")
-
-        self.solr_service_auth = config.get("solr_service_auth", None)
+        self.solr_service_auth = config.get("solr_service_auth")
 
         if self.solr_service_auth:
             self.solr_service_auth = (self.solr_service_auth.get("username"), self.solr_service_auth.get("password"))
 
-        self.word_split_re = re.compile(config.get("word_split_re", r'[\s,.:;"]+'))
-        self.default_search_limit = config.get("search_result_limit", 50)
-        self.facet_search_limit = config.get("facet_search_limit", 50)
-        self.set_search_result_limit_per_facet = config.get("set_search_result_limit_per_facet", False)
-        self.search_result_sort = config.get("search_result_sort", "score desc, sort asc")
+        self.word_split_re = re.compile(config.get("word_split_re"))
+        self.default_search_limit = config.get("search_result_limit")
+        self.facet_search_limit = config.get("facet_search_limit")
+        self.set_search_result_limit_per_facet = config.get("set_search_result_limit_per_facet")
+        self.search_result_sort = config.get("search_result_sort")
 
         permissions = PermissionsReader(tenant, logger)
         self.resources = SearchResources(config, permissions)
