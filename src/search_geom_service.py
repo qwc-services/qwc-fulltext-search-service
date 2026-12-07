@@ -52,9 +52,9 @@ class SearchGeomService:
         solr_facets = self.resources.solr_facets(identity)
         resource_cfg = solr_facets.get(dataset)
 
-        if resource_cfg is not None and len(resource_cfg) == 1 and filterexpr is not None:
+        if resource_cfg is not None and filterexpr is not None:
             # Column for feature ID. If unset, field from filterexpr is used
-            self.primary_key = resource_cfg[0].get("search_id_col")
+            self.primary_key = resource_cfg.get("search_id_col")
             # parse and validate input filter
             filterexpr = self._parse_filter(filterexpr)
             if filterexpr[0] is None:
@@ -62,14 +62,14 @@ class SearchGeomService:
                     "error": "Invalid filter expression: " + filterexpr[1],
                     "error_code": 400,
                 }
-            facet_column = resource_cfg[0].get("facet_column")
+            facet_column = resource_cfg.get("facet_column")
             # Append dataset where clause for search view
             if facet_column:
                 sql = " AND ".join([filterexpr[0], f'"{facet_column}"=:vs'])
                 filterexpr[1]["vs"] = dataset
                 filterexpr = (sql, filterexpr[1])
 
-            feature_collection = self._index(filterexpr, resource_cfg[0])
+            feature_collection = self._index(filterexpr, resource_cfg)
             return {"feature_collection": feature_collection}
         else:
             return {"error": "Dataset not found or permission error"}
