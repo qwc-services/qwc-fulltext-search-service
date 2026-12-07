@@ -52,7 +52,13 @@ class SearchGeomService:
         solr_facets = self.resources.solr_facets(identity)
         resource_cfg = solr_facets.get(dataset)
 
-        if resource_cfg is not None and filterexpr is not None:
+        if filterexpr is None:
+            return {
+                "error": "Empty filter expression",
+                "error_code": 400,
+            }
+
+        if resource_cfg is not None:
             # Column for feature ID. If unset, field from filterexpr is used
             self.primary_key = resource_cfg.get("search_id_col")
             # parse and validate input filter
@@ -72,6 +78,7 @@ class SearchGeomService:
             feature_collection = self._index(filterexpr, resource_cfg)
             return {"feature_collection": feature_collection}
         else:
+            self.logger.debug(f"No available/permitted facet configuration for {dataset}")
             return {"error": "Dataset not found or permission error"}
 
     def _index(self, filterexpr, cfg):
@@ -106,6 +113,8 @@ class SearchGeomService:
             FROM {quoted_table}
             {where_clause}
         """)
+        self.logger.debug(f"index query: {sql}")
+        self.logger.debug(f"params: {params}")
 
         # connect to database and start transaction (for read-only access)
         conn = db.connect()
